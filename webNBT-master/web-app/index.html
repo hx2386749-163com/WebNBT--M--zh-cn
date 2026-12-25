@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN" lang="zh-CN">
+  <head>
+    <title>NBT 编辑器</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="data:," />
+
+    <script type="text/javascript" src="src/I18n.js"></script>
+    <script type="text/javascript" src="src/Device.js"></script>
+    <script type="text/javascript" src="src/TagLibrary.js"></script>
+    <script type="text/javascript" src="src/HighlightedString.js"></script>
+    <script type="text/javascript" src="src/App.js"></script>
+
+    <link rel="stylesheet" href="style/app.css" />
+    <link rel="stylesheet" href="lib/jstree/dist/themes/default/style.min.css" />
+
+    <script src="https://code.jquery.com/jquery-2.1.3.min.js"></script>
+    <script type="text/javascript">
+    //<![CDATA[
+      // CDN 不可达时回退到本地副本，避免移动网络下白屏。
+      if(!window.jQuery) document.write('<script type="text/javascript" src="lib/jquery-2.1.3.min.js"><\/script>');
+    //]]>
+    </script>
+    <script src="lib/jstree/dist/jstree.min.js"></script>
+    <script type="text/javascript" src="lib/FileSaver.min.js"></script>
+
+    <script type="text/javascript">
+    //<![CDATA[
+      var lastFilename = "";
+      var testInterval; // Emscripten 就绪时机不确定，保留轮询探测。
+
+      function testEmscripten() {
+        if(Module.Tag === undefined) return;
+        clearInterval(testInterval);
+        Dependencies.handleLoaded(DEP_EMSCRIPTEN);
+      }
+
+      // INITIAL_MEMORY 取代已废弃的 TOTAL_MEMORY；Makefile 已开启 ALLOW_MEMORY_GROWTH。
+      var Module = { preRun:[], INITIAL_MEMORY: 32 * 1024 * 1024 };
+      Module['preRun'].push(function() {
+        testInterval = setInterval(testEmscripten, 50);
+      });
+
+      window.addEventListener('load', function() {
+        Dependencies.handleLoaded(DEP_WINDOW);
+      });
+
+      function readFile(file) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          lastFilename = file.name;
+          loadData(e.target.result);
+          App.showTip(I18n.t('load.done'));
+        };
+        reader.onerror = function() {
+          App.showTip(I18n.t('parse.failed').split('\n')[0]);
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function handleFiles(files) {
+        for(var i = 0; i < files.length; ++i) readFile(files[i]);
+        document.getElementById('drop_zone').style.display = 'none';
+      }
+
+      function handleFileSelect(evt) {
+        evt.stopPropagation();
+        evt.preventDefault();
+        if(evt.dataTransfer && evt.dataTransfer.files)
+          handleFiles(evt.dataTransfer.files);
+      }
+
+      function handleDragOver(evt) {
+        evt.stopPropagation();
+        evt.preventDefault();
+        evt.dataTransfer.dropEffect = 'copy';
+      }
+
+      window.addEventListener('load', function() {
+        var fileInput = document.getElementById('file_input');
+        fileInput.onchange = function() { handleFiles(fileInput.files); };
+        var dropZone = document.getElementById('drop_zone');
+        dropZone.addEventListener('dragover', handleDragOver, false);
+        dropZone.addEventListener('drop', handleFileSelect, false);
+      });
+    //]]>
+    </script>
+    <script type="text/javascript" src="NBT.js"></script>
+  </head>
+  <body>
+    <div id="drop_zone">
+      <span>
+        <span data-i18n-text="drop.title">拖放文件到此处</span><br />
+        <span data-i18n-text="drop.or">或选择文件</span><br />
+        <label class="file-picker" for="file_input" data-i18n-text="drop.select">选择文件</label>
+        <input id="file_input" type="file" /><br />
+        <small class="mobile-only" data-i18n-text="drop.mobileHint">手机上请点击「选择文件」</small>
+      </span>
+      <div id="contact">
+        <span data-i18n-text="contact.prefix">反馈问题？</span>
+        <a href="http://irath96.github.io/contact/" data-i18n-text="contact.link">联系作者</a>
+      </div>
+    </div>
+
+    <div id="topbar">
+      <div id="buttons">
+        <input id="open_btn" type="button" value="打开" data-i18n-value="btn.open"
+               onclick="javascript:location.href = location.href;" />
+        <input id="save_btn" type="button" value="保存" data-i18n-value="btn.save"
+               onclick="javascript:App.save();" />
+        <input id="toggle_hexview_btn" type="button" value="隐藏十六进制" data-i18n-value="btn.hexHide"
+               onclick="javascript:App.toggleHexview(this);" />
+        <input id="mobile_action_btn" type="button" value="操作" data-i18n-value="btn.actions"
+               onclick="javascript:App.openActionSheet(App.selectedNode);" />
+      </div>
+      <div id="search_bar">
+        <input type="text" id="search_field" placeholder="搜索…" data-i18n-placeholder="search.placeholder" />
+      </div>
+    </div>
+
+    <div id="screen">
+      <div id="tree"></div>
+    </div>
+    <pre id="hexview" data-i18n-text="hex.data">数据</pre>
+
+    <!-- 触屏端替代右键菜单的操作面板 -->
+    <div id="action_sheet_mask">
+      <div id="action_sheet"></div>
+    </div>
+    <div id="toast"></div>
+  </body>
+</html>
